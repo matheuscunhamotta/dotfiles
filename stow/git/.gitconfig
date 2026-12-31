@@ -1,5 +1,12 @@
 [core]
 	editor = vim
+	# Use delta when installed.
+	pager = "if command -v delta >/dev/null; then delta; else less; fi"
+[interactive]
+	diffFilter = "if command -v delta >/dev/null; then delta --color-only; else cat; fi"
+[delta]
+	navigate = true
+	line-numbers = true
 [alias]
 	l = log --oneline --graph --all
 	d = branch -d
