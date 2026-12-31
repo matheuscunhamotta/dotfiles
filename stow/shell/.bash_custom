@@ -1,7 +1,10 @@
 # Custom settings bellow.
 
-# Start on tmux. https://wiki.archlinux.org/title/Tmux#Start_tmux_on_every_shell_login
-if [ -x "$(command -v tmux)" ] && [ -n "${DISPLAY}" ] && [ -z "${TMUX}" ]; then
+# True inside AI agent shells. Add other agents' variables here.
+is_agent() { [[ -n "$CLAUDECODE$AI_AGENT$ANTIGRAVITY_AGENT" ]]; }
+
+# Start on tmux, only for a person at a real terminal. https://wiki.archlinux.org/title/Tmux#Start_tmux_on_every_shell_login
+if [ -t 0 ] && [ -t 1 ] && ! is_agent && [ -x "$(command -v tmux)" ] && [ -n "${DISPLAY}" ] && [ -z "${TMUX}" ]; then
     exec tmux new-session -A -s ${USER} >/dev/null 2>&1
 fi
 
@@ -14,38 +17,84 @@ alias ..='cd ..'
 # -lAhv: long listing; exclude . and ..; human-readable sizes; natural sort.
 alias l='ls -lAhv --group-directories-first'
 
-# Alias tree to use gitignore.
-alias tree='tree --gitignore'
+# Tree that skips gitignored files.
+alias lt='tree --gitignore'
+
+# Keep more history for Ctrl-R. Overrides the defaults set in ~/.bashrc.
+HISTSIZE=5000
+HISTFILESIZE=5000
 
 # Debian renamed bat to batcat.
 bat_command=$(command -v batcat || command -v bat)
 if [[ -x "$bat_command" ]]; then
-    alias bat=batcat && alias cat=bat
+    alias bat="${bat_command##*/}"
 fi
 
 # Debian renamed fd to fdfind.
 fd_command=$(command -v fdfind || command -v fd)
 if [[ -x "$fd_command" ]]; then
-    alias fd=fdfind
+    alias fd="${fd_command##*/}"
 fi
 
-# Configure fzf to work with bat and fd when possible.
+# Configure fzf to work with bat and fd when possible. Previews are set per key
+# binding or function, since a global one breaks lists that are not files.
 if command -v fzf &> /dev/null; then
+    # Drop the global preview inherited from shells started by older configs.
+    unset FZF_DEFAULT_OPTS
+
     if [[ -x "$fd_command" ]]; then
         # Configure fzf to use fd instead of find. See:
         # https://github.com/junegunn/fzf#respecting-gitignore
         export FZF_DEFAULT_COMMAND="${fd_command} --type f --strip-cwd-prefix --hidden --follow --exclude .git"
+        export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+        export FZF_ALT_C_COMMAND="echo .; ${fd_command} --type d --strip-cwd-prefix --hidden --exclude .git"
     fi
 
-    if [[  -x "$bat_command" ]]; then
-        # Configure fzf to show a preview window using bat, despite the
-        # recommendation not to: https://github.com/junegunn/fzf#preview-window
-        export FZF_DEFAULT_OPTS="--preview='${bat_command} --style=numbers --color=always --line-range :200 {}'"
+    if [[ -x "$bat_command" ]]; then
+        export FZF_CTRL_T_OPTS="--preview='${bat_command} --style=numbers --color=always --line-range :200 {}'"
     fi
+
+    if command -v tree &> /dev/null; then
+        export FZF_ALT_C_OPTS="--preview='tree -C -L 2 --gitignore {}'"
+    fi
+
+    # Key bindings (Ctrl-R, Ctrl-T, Alt-C) and ** completion.
+    if fzf --bash &> /dev/null; then # fzf 0.48 and later.
+        eval "$(fzf --bash)"
+    else # Older fzf, as on Ubuntu 24.04.
+        for fzf_script in /usr/share/doc/fzf/examples/key-bindings.bash \
+            /usr/share/bash-completion/completions/fzf; do
+            [[ -r "$fzf_script" ]] && . "$fzf_script"
+        done
+        unset fzf_script
+    fi
+
+    # Search file contents, then open the chosen match at its line.
+    # Usage: rgf [pattern]
+    if command -v rg &> /dev/null && [[ -x "$bat_command" ]]; then
+        rgf() {
+            rg --line-number --no-heading --color=always --smart-case -- "${1:-}" |
+                fzf --ansi --delimiter : \
+                    --preview "${bat_command} --style=numbers --color=always --highlight-line {2} {1}" \
+                    --preview-window '+{2}/2' \
+                    --bind 'enter:become(nvim {1} +{2})'
+        }
+    fi
+
+    # Switch git branch, previewing each branch's log.
+    gsw() {
+        local branch
+        branch=$(git for-each-ref --format='%(refname:short)' refs/heads |
+            fzf --preview 'git log --oneline --color=always -20 {} --') &&
+            git switch "$branch"
+    }
 fi
 
-# Use bat as man pager.
-if [[ -x "$bat_command" ]]; then
+# Agents can't press keys in a pager, so turn paging off for them. Otherwise use
+# bat as man pager.
+if is_agent; then
+    export PAGER=cat GIT_PAGER=cat MANPAGER=cat
+elif [[ -x "$bat_command" ]]; then
     export MANPAGER="sh -c 'awk '\''{ gsub(/\x1B\[[0-9;]*m/, \"\", \$0); gsub(/.\x08/, \"\", \$0); print }'\'' | ${bat_command} -p -lman'"
 fi
 
@@ -58,3 +107,9 @@ fi
 
 # Add local binaries
 export PATH="$HOME/.local/bin:$PATH"
+
+# Jump to visited directories with `z`. Keep this last, as zoxide hooks into the
+# prompt.
+if command -v zoxide &> /dev/null; then
+    eval "$(zoxide init bash)"
+fi

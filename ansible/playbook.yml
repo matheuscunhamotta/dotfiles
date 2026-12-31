@@ -7,7 +7,7 @@
   hosts: localhost
   connection: local
   vars:
-    common_packages: [stow, git, neovim, tmux, fzf, ripgrep, fd-find, bat, podman, jq]
+    common_packages: [stow, git, neovim, tmux, fzf, ripgrep, fd-find, bat, podman, jq, zoxide, git-delta, tree]
     debian_specific: [vim]
     fedora_specific: [vim-enhanced]
     extra_packages: [terraform, google-cloud-cli, gh]

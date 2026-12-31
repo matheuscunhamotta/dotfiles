@@ -10,7 +10,7 @@ You can either run the default setup automatically with the bootstrap script, or
 
 This will:
 - Ensure Ansible is installed
-- Run the Ansible playbook to install core CLI tools (`stow`, `git`, `neovim`, `tmux`, `fzf`, `ripgrep`, `fd`, `bat`, `podman`, `jq`, `vim`)
+- Run the Ansible playbook to install core CLI tools (`stow`, `git`, `neovim`, `tmux`, `fzf`, `ripgrep`, `fd`, `bat`, `podman`, `jq`, `zoxide`, `delta`, `tree`, `vim`)
 - Stow all packages into `$HOME`, resolving conflicts automatically
 
 ### Option 2: Manual setup
@@ -56,6 +56,22 @@ This will:
 	- `git restore .` # Restore local files.
 	- `stow --no-folding -d stow -t ~ <package name>` # Try to stow again.
 	- `git stash pop` # [Optional] Restore stashed changes.
+
+## Shell Features
+
+| Keys / command | Action |
+|---|---|
+| `Ctrl-R` | Search history (last 5,000 commands) |
+| `Ctrl-T` | Insert a file path, with preview |
+| `Alt-C` | `cd` into a subdirectory, with tree preview |
+| `**<Tab>` | Fuzzy completion, e.g. `vim **<Tab>` |
+| `rgf <text>` | Search file contents, open the match in Neovim |
+| `gsw` | Switch git branch, with log preview |
+| `z <name>` | Jump to a visited directory (zoxide) |
+| `bat <file>` | View a file with highlighting (`cat` is unchanged) |
+| `lt` | `tree` without gitignored files |
+
+Git shows diffs with `delta` when installed (`n`/`N` jumps between files). tmux renumbers windows when one closes. In AI agent shells, tmux autostart and paging are off.
 
 ## License
 
